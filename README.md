@@ -1,36 +1,38 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+How I built this
+Pagination: I skipped using skip() because it's a performance killer on big datasets. Instead, I used Cursor-based pagination. It basically uses the createdAt timestamp as a bookmark to find the next batch, keeping it fast even at 1M+ rows.
 
-## Getting Started
+Isolation: To keep data separate, every query is locked to a tenantId. I also added a Compound Index on tenantId and createdAt so the database doesn't have to scan the whole collection.
 
-First, run the development server:
+Frontend: Used Intersection Observer for the infinite scroll because it's much smoother than listening to scroll events.
 
-```bash
+Optimistic UI: When you add an activity, it shows up instantly. If the API fails, I have a rollback function that removes it from the list so the UI stays in sync with the DB.
+
+Answers to Questions
+Task 2: Why is skip() slow?
+Because MongoDB has to read every single document from the start just to get to your offset. For 500k records, it reads 500k docs then throws them away. Using a cursor query is much better because it jumps right to the timestamp using the index.
+
+Task 5: How to scale to 50M activities?
+
+Sharding: Use tenantId as the shard key to spread the load across servers.
+
+Hot Tenants: If one client is huge, move them to their own dedicated hardware so they don't lag the others.
+
+Retention: Use TTL indexes to auto-delete old data (e.g., older than 3 months) to save space.
+
+SSE: I'd use Server-Sent Events for real-time. It's way easier to scale than WebSockets for one-way feeds.
+
+Task 6: The React Hook Bug
+The bug is an infinite loop. fetch updates activities, and since activities is a dependency, it triggers the fetch again forever.
+
+Impact: Crashes the browser and hammers the API.
+
+Fix: Remove activities from the dependency array. Only run it on mount or when the page/cursor changes.
+
+Setup
+npm install
+
+Add your MONGODB_URI to .env.local
+
+Whitelist your IP in MongoDB Atlas (Network Access).
+
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
-
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
-
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
-
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
